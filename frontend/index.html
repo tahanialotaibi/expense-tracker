@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>متابع المصاريف والميزانية</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+
+  <!-- ============ المصادقة ============ -->
+  <main id="auth-view" class="mx-auto flex min-h-screen max-w-md items-center px-4" hidden>
+    <div class="card w-full">
+      <h1 class="text-xl font-bold">متابع المصاريف والميزانية</h1>
+      <p id="auth-subtitle" class="mt-1 text-sm text-slate-500">سجّل الدخول للمتابعة</p>
+      <form id="auth-form" class="mt-5 space-y-3">
+        <label id="name-field" class="block" hidden>
+          <span class="label">الاسم</span>
+          <input name="name" class="field" minlength="2" maxlength="100" autocomplete="name">
+        </label>
+        <label class="block">
+          <span class="label">البريد الإلكتروني</span>
+          <input name="email" type="email" class="field" dir="ltr" required autocomplete="email">
+        </label>
+        <label class="block">
+          <span class="label">كلمة المرور</span>
+          <input name="password" type="password" class="field" dir="ltr" required maxlength="72" autocomplete="current-password">
+        </label>
+        <p id="auth-error" class="error-box" role="alert" hidden></p>
+        <button class="btn btn-primary w-full" type="submit">دخول</button>
+      </form>
+      <button id="auth-toggle" type="button" class="link mt-4">ليس لديك حساب؟ أنشئ حساباً</button>
+      <p class="mt-4 rounded-lg bg-slate-100 p-3 text-xs text-slate-600">
+        حساب تجريبي: <bdi dir="ltr">demo@example.com</bdi> / <bdi dir="ltr">Demo@12345</bdi>
+      </p>
+    </div>
+  </main>
+
+  <!-- ============ لوحة التحكم ============ -->
+  <div id="app-view" hidden>
+    <header class="border-b border-slate-200 bg-white">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div>
+          <h1 class="text-lg font-bold">متابع المصاريف والميزانية</h1>
+          <p id="user-name" class="text-sm text-slate-500"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 text-sm">الشهر
+            <input id="month" type="month" class="field w-auto" min="2000-01" max="2100-12">
+          </label>
+          <button id="manage-categories" type="button" class="btn">التصنيفات</button>
+          <button id="logout" type="button" class="btn">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl space-y-5 px-4 py-5">
+      <div id="load-error" class="error-box flex items-center justify-between gap-3" role="alert" hidden>
+        <span id="load-error-text"></span>
+        <button id="retry" type="button" class="btn">إعادة المحاولة</button>
+      </div>
+
+      <section class="grid gap-4 sm:grid-cols-3" aria-label="الملخص المالي">
+        <div class="card"><p class="text-sm text-slate-500">إجمالي الدخل</p><p id="total-income" class="stat text-emerald-700">—</p></div>
+        <div class="card"><p class="text-sm text-slate-500">إجمالي المصاريف</p><p id="total-expense" class="stat text-rose-700">—</p></div>
+        <div class="card"><p class="text-sm text-slate-500">الصافي المتبقي</p><p id="balance" class="stat">—</p></div>
+      </section>
+
+      <div id="alerts" class="space-y-2" aria-live="polite"></div>
+
+      <section class="grid gap-5 lg:grid-cols-2">
+        <div class="card">
+          <h2 class="heading">ميزانيات التصنيفات</h2>
+          <ul id="budgets" class="space-y-4"></ul>
+        </div>
+        <div class="card">
+          <h2 class="heading">توزيع المصاريف</h2>
+          <div id="chart-box" class="relative h-72"><canvas id="chart" aria-label="توزيع المصاريف حسب التصنيف" role="img"></canvas></div>
+          <p id="chart-empty" class="py-16 text-center text-sm text-slate-500" hidden>لا توجد مصاريف في هذا الشهر</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="form-title" class="heading">إضافة عملية</h2>
+        <form id="transaction-form" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <label><span class="label">النوع</span>
+            <select name="type" class="field"><option value="expense">مصروف</option><option value="income">دخل</option></select>
+          </label>
+          <label><span class="label">التصنيف</span><select name="category_id" class="field" required></select></label>
+          <label><span class="label">المبلغ</span>
+            <input name="amount" type="number" class="field" min="0.01" max="9999999999.99" step="0.01" inputmode="decimal" required>
+          </label>
+          <label><span class="label">التاريخ</span><input name="occurred_at" type="date" class="field" min="2000-01-01" max="2100-12-31" required></label>
+          <label class="lg:col-span-2"><span class="label">ملاحظة (اختياري)</span><input name="note" class="field" maxlength="255"></label>
+          <div class="flex gap-2 sm:col-span-2 lg:col-span-6">
+            <button id="save-transaction" type="submit" class="btn btn-primary">إضافة</button>
+            <button id="cancel-edit" type="button" class="btn" hidden>إلغاء التعديل</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="heading">العمليات</h2>
+        <form id="filter-form" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label><span class="label">من تاريخ</span><input name="date_from" type="date" class="field"></label>
+          <label><span class="label">إلى تاريخ</span><input name="date_to" type="date" class="field"></label>
+          <label><span class="label">التصنيف</span><select name="category_id" class="field"></select></label>
+          <label><span class="label">النوع</span>
+            <select name="type" class="field"><option value="">الكل</option><option value="expense">مصروف</option><option value="income">دخل</option></select>
+          </label>
+          <div class="flex items-end gap-2">
+            <button type="submit" class="btn btn-primary">تصفية</button>
+            <button type="reset" class="btn">مسح</button>
+          </div>
+        </form>
+        <p id="filter-totals" class="mt-3 text-sm text-slate-600"></p>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full min-w-[640px] text-sm">
+            <thead class="border-b border-slate-200 text-slate-500">
+              <tr><th class="cell">التاريخ</th><th class="cell">التصنيف</th><th class="cell">الملاحظة</th><th class="cell">المبلغ</th><th class="cell">إجراءات</th></tr>
+            </thead>
+            <tbody id="transactions"></tbody>
+          </table>
+        </div>
+        <button id="load-more" type="button" class="btn mt-3" hidden>عرض المزيد</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============ إدارة التصنيفات ============ -->
+  <dialog id="category-dialog" class="dialog">
+    <div class="flex items-center justify-between">
+      <h2 class="heading mb-0">إدارة التصنيفات</h2>
+      <button id="close-categories" type="button" class="btn">إغلاق</button>
+    </div>
+    <form id="category-form" class="mt-4 grid gap-3 sm:grid-cols-3">
+      <label><span class="label">الاسم</span><input name="name" class="field" maxlength="60" required></label>
+      <label><span class="label">النوع</span>
+        <select name="type" class="field"><option value="expense">مصروف</option><option value="income">دخل</option></select>
+      </label>
+      <label><span class="label">السقف الشهري (اختياري)</span>
+        <input name="monthly_limit" type="number" class="field" min="0.01" max="9999999999.99" step="0.01" inputmode="decimal">
+      </label>
+      <p id="category-error" class="error-box sm:col-span-3" role="alert" hidden></p>
+      <div class="flex gap-2 sm:col-span-3">
+        <button id="save-category" type="submit" class="btn btn-primary">إضافة تصنيف</button>
+        <button id="cancel-category" type="button" class="btn" hidden>إلغاء التعديل</button>
+      </div>
+    </form>
+    <ul id="category-list" class="mt-4 divide-y divide-slate-100"></ul>
+  </dialog>
+
+  <div id="loading" class="loading" role="status" hidden><span class="spinner"></span> جارٍ التحميل…</div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="p-6 text-center">يتطلب التطبيق تفعيل JavaScript.</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>
